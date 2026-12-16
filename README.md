@@ -1,7 +1,10 @@
 <div align="center">
-  <img src="Medical%20Document%20Intelligence/Screenshots/00_Project_Cover.png" alt="Medical Document Intelligence" width="100%">
+  <img
+    src="Medical%20Document%20Intelligence/Screenshots/00_Project_Cover.png"
+    alt="Medical Document Intelligence - AI Powered Workflow Automation"
+    width="100%"
+  />
 </div>
-
 # Medical Document Intelligence & Workflow Automation
 
 **AI-Powered Medical Document Processing & Workflow Automation**
