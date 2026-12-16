@@ -1,0 +1,2294 @@
+{
+  "name": "Medical Document Intelligence",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Medical Document Intake",
+        "formDescription": "Upload documents for AI-powered processing and classification",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Document Files",
+              "fieldType": "file",
+              "acceptFileTypes": ".pdf,.jpg,.jpeg,.png",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Department",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Referrals"
+                  },
+                  {
+                    "option": "Radiology"
+                  },
+                  {
+                    "option": "Surgery"
+                  },
+                  {
+                    "option": "Billing"
+                  },
+                  {
+                    "option": "Medical Records"
+                  },
+                  {
+                    "option": "Other"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Additional Notes",
+              "fieldType": "textarea"
+            },
+            {
+              "fieldLabel": "Submitter Email",
+              "fieldType": "email",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        304,
+        240
+      ],
+      "id": "3c0cff7c-65ce-4c2c-8bd9-a438e8c0b9d3",
+      "name": "On form submission",
+      "webhookId": "d2ab246f-c745-4fb6-af7a-29d7409073d9"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f0ada113-222e-42ef-971b-a3c7812fe549",
+              "name": "department",
+              "value": "={{ $json.Department }}",
+              "type": "string"
+            },
+            {
+              "id": "9b6804c7-8e63-4fb0-ac62-aeda138db827",
+              "name": "submitter_email",
+              "value": "={{ $json['Submitter Email'] }}",
+              "type": "string"
+            },
+            {
+              "id": "9e608b3c-5f11-4de0-8317-835f8f845c74",
+              "name": "additional_notes",
+              "value": "={{ $json['Additional Notes'] }}",
+              "type": "string"
+            },
+            {
+              "id": "2732b1f2-5011-48eb-8499-19cae7e61d0f",
+              "name": "created_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        320,
+        448
+      ],
+      "id": "56217e67-a623-45d4-b142-cc3cc183ae6e",
+      "name": "Prepare Document Metadata"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst binaryFiles = item.binary ?? {};\nconst files = Object.entries(binaryFiles);\n\nif (files.length === 0) {\n  throw new Error(\"No uploaded documents were found.\");\n}\n\nreturn files.map(([binaryKey, file], index) => {\n  const documentId = `${$execution.id}-${index + 1}`;\n\n  return {\n    json: {\n      ...item.json,\n      document_id: documentId,\n      file_name: file.fileName ?? `document_${index + 1}`,\n      mime_type: file.mimeType ?? \"application/octet-stream\",\n      file_size: file.fileSize ?? null,\n      binary_property: binaryKey,\n      file_index: index + 1,\n      total_files: files.length\n    },\n    binary: {\n      data: file\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        336,
+        672
+      ],
+      "id": "e7ea669b-c73e-4b97-9684-8028b7c02171",
+      "name": "Split Uploaded Documents"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "1fbe25d8-c98b-4a2f-9189-c5c6382113b0",
+              "leftValue": "={{ ['application/pdf','image/jpeg','image/png'].includes($binary.data.mimeType) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        544,
+        576
+      ],
+      "id": "d84aaf58-ba4c-4017-aff7-5dbe6398767c",
+      "name": "Validate File Type"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const buffer = await this.helpers.getBinaryDataBuffer(0, 'data');\n\nconst maxSize = 10 * 1024 * 1024;\nconst fileSizeBytes = buffer.length;\n\nreturn {\n  json: {\n    ...$json,\n    file_size: Number((fileSizeBytes / 1024 / 1024).toFixed(2)),\n    file_size_bytes: fileSizeBytes,\n    is_size_valid: fileSizeBytes <= maxSize\n  },\n  binary: $binary\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        400
+      ],
+      "id": "f5acc97d-2e30-43de-ad90-c0be57cd730c",
+      "name": "Check File Size"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "65e9321f-663f-483f-b819-effb69f1aa64",
+              "leftValue": "={{ $json.is_size_valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        800,
+        224
+      ],
+      "id": "6a07651d-25da-44a1-a1bc-abfa0a6c5228",
+      "name": "Validate File Size"
+    },
+    {
+      "parameters": {
+        "binaryData": true
+      },
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        1072,
+        208
+      ],
+      "id": "52f33be5-8d24-4d09-90ca-20a31f6ae5c6",
+      "name": "Generate Document Hash"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "582759ff-c327-4f06-978b-04854ffbfc8d",
+              "leftValue": "={{ !!$json.sha256 }}",
+              "rightValue": 201,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1120,
+        432
+      ],
+      "id": "be8f26d2-21a6-4cdf-a656-d25bb9c7e5d3",
+      "name": "Check Duplicate Document"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// 1. Read the current document\nconst document = $json;\nconst binaryData = $binary ?? {};\n\n// 2. Find the uploaded binary property automatically\nconst binaryProperties = Object.keys(binaryData);\n\nif (binaryProperties.length === 0) {\n  throw new Error('No binary file found in the input.');\n}\n\nconst binaryProperty = binaryProperties.includes('data')\n  ? 'data'\n  : binaryProperties[0];\n\n// 3. Read the original file buffer\nconst buffer = await this.helpers.getBinaryDataBuffer(\n  0,\n  binaryProperty\n);\n\nif (!buffer || buffer.length === 0) {\n  throw new Error('The uploaded file is empty.');\n}\n\n// 4. Validate document information\nconst documentId = document.document_id;\nconst mimeType = document.mime_type;\n\nif (!documentId) {\n  throw new Error('Document ID is missing.');\n}\n\nif (!mimeType) {\n  throw new Error('Document MIME type is missing.');\n}\n\n// 5. Convert file to Base64\nconst base64 = buffer.toString('base64');\n\n// 6. Prepare Gemini extraction request\nconst extractionRequest = {\n  contents: [\n    {\n      parts: [\n        {\n          inline_data: {\n            mime_type: mimeType,\n            data: base64\n          }\n        },\n        {\n          text: 'Extract all readable text exactly as it appears. Preserve wording and structure. Do not diagnose, infer, or fill in missing information. Return only the extracted text.'\n        }\n      ]\n    }\n  ],\n  generationConfig: {\n    temperature: 0.1\n  }\n};\n\n// 7. Return document data and original binary\nreturn {\n  json: {\n    ...document,\n    document_id: documentId,\n    mime_type: mimeType,\n    extraction_request: extractionRequest\n  },\n  binary: binaryData\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1712,
+        0
+      ],
+      "id": "c88d7755-cb72-4e13-ae8d-1cde6ad0a258",
+      "name": "Prepare Gemini Extraction"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.extraction_request }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1872,
+        0
+      ],
+      "id": "78450cf7-7f46-40d6-a003-2a1bdc2cff60",
+      "name": "Gemini - Extract Document Text",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {
+          "includeUnpaired": true
+        }
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1568,
+        224
+      ],
+      "id": "092008d4-3854-425c-a453-72f7da358b8f",
+      "name": "Restore Document Context"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const response = $json;\n\nconst extractedText = response.candidates?.[0]?.content?.parts\n  ?.map(part => part.text ?? '')\n  .join('\\n')\n  .trim();\n\nif (!extractedText) {\n  throw new Error('Gemini returned no extracted text.');\n}\n\nconst original = $('Prepare Gemini Extraction').item;\n\nreturn {\n  json: {\n    ...original.json,\n    extracted_text: extractedText\n  },\n  binary: original.binary\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1776,
+        256
+      ],
+      "id": "8ece8e4c-e712-443d-9b60-10f278fa3741",
+      "name": "Parse Extracted Text"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n  {\n    contents: [\n      {\n        parts: [\n          {\n            text: `You are a medical document classification assistant.\n\nAnalyze the extracted text below and classify the document.\n\nExtract these fields:\n- document_category: Choose exactly one of: Referral, Radiology, Surgery, Billing, Medical Records, Other.\n- document_type: The specific type of document.\n- patient_name: Patient's name exactly as written. Use null if unavailable.\n- document_date: Date exactly as written, preferably YYYY-MM-DD. Use null if unavailable.\n- classified_department: Choose the most relevant department from: Referrals, Radiology, Surgery, Billing, Medical Records, Other.\n- urgency_level: Choose exactly one of: Low, Normal, High.\n- confidence_score: A number between 0 and 1 representing classification confidence.\n- summary: A concise summary of the document's administrative content.\n\nRules:\n- Do not diagnose medical conditions.\n- Do not recommend treatment.\n- Do not invent or infer missing information.\n- Use null for unavailable fields.\n- Return valid JSON only, without Markdown or additional text.\n\nExtracted document text:\n${$json.extracted_text}`\n          }\n        ]\n      }\n    ],\n    generationConfig: {\n      temperature: 0.1,\n      responseMimeType: \"application/json\"\n    }\n  }\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1984,
+        256
+      ],
+      "id": "16fd4d49-ac4e-457d-ae97-1bcee3bb7ef4",
+      "name": "Gemini - Classify Document",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const response = $json;\n\nconst rawText = response.candidates?.[0]?.content?.parts\n  ?.map(part => part.text ?? '')\n  .join('')\n  .trim();\n\nif (!rawText) {\n  throw new Error('Gemini returned an empty classification.');\n}\n\nlet result;\n\ntry {\n  result = JSON.parse(rawText);\n} catch {\n  throw new Error('Gemini returned invalid JSON classification.');\n}\n\nconst allowedCategories = [\n  'Referral',\n  'Radiology',\n  'Surgery',\n  'Billing',\n  'Medical Records',\n  'Other'\n];\n\nconst allowedUrgency = ['Low', 'Normal', 'High'];\n\nif (!allowedCategories.includes(result.document_category)) {\n  throw new Error('Invalid document_category.');\n}\n\nif (!allowedUrgency.includes(result.urgency_level)) {\n  throw new Error('Invalid urgency_level.');\n}\n\nconst score = Number(result.confidence_score);\n\nif (!Number.isFinite(score) || score < 0 || score > 1) {\n  throw new Error('Invalid confidence_score.');\n}\n\nif (\n  result.patient_name !== null &&\n  typeof result.patient_name !== 'string'\n) {\n  throw new Error('Invalid patient_name.');\n}\n\nconst original = $('Parse Extracted Text').item;\n\nreturn {\n  json: {\n    ...original.json,\n    classification: {\n      ...result,\n      confidence_score: score\n    },\n    classification_valid: true,\n    requires_human_review: score < 0.85\n  },\n  binary: original.binary\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2176,
+        256
+      ],
+      "id": "ec563b35-c426-4992-b74d-fe5aabc157b4",
+      "name": "Parse & Validate Classification"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Medical Document Intelligence ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Documents",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "sha256",
+              "lookupValue": "={{ $('Generate Document Hash').item.json.data }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        880,
+        432
+      ],
+      "id": "2ef7b1ad-e18b-4a72-be71-172d9ff6870b",
+      "name": "Find Existing Document",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Medical Document Intelligence ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Documents",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "sha256": "={{ $('Generate Document Hash').item.json.data }}",
+            "file_name": "={{ $('Split Uploaded Documents').item.json.file_name }}",
+            "mime_type": "={{ $('Split Uploaded Documents').item.json.mime_type }}",
+            "file_size": "={{ $('Check File Size').item.json.file_size }}",
+            "submitter_email": "={{ $('Prepare Document Metadata').item.json.submitter_email }}",
+            "additional_notes": "={{ $('Prepare Document Metadata').item.json.additional_notes }}",
+            "processing_status": "processing",
+            "created_at": "={{ $('Prepare Document Metadata').item.json.received_at }}",
+            "document_id": "={{ $execution.id + '-' + $('Split Uploaded Documents').item.json.file_index }}",
+            "department": "={{ $('Prepare Document Metadata').item.json.department }}",
+            "requires_human_review": "={{ false }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "document_id",
+              "displayName": "document_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sha256",
+              "displayName": "sha256",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "file_name",
+              "displayName": "file_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "mime_type",
+              "displayName": "mime_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "file_size",
+              "displayName": "file_size",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "submitter_email",
+              "displayName": "submitter_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "additional_notes",
+              "displayName": "additional_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "extracted_text",
+              "displayName": "extracted_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "document_type",
+              "displayName": "document_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "patient_name",
+              "displayName": "patient_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "document_date",
+              "displayName": "document_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "classified_department",
+              "displayName": "classified_department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgency_level",
+              "displayName": "urgency_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence_score",
+              "displayName": "confidence_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "requires_human_review",
+              "displayName": "requires_human_review",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processing_status",
+              "displayName": "processing_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewer_decision",
+              "displayName": "reviewer_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1344,
+        544
+      ],
+      "id": "21597369-b175-4684-a656-dfb02199464d",
+      "name": "Register New Document"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Medical Document Intelligence ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1476907776,
+          "mode": "list",
+          "cachedResultName": "Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit#gid=1476907776"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "log_id": "={{ $execution.id + '-' + $('Split Uploaded Documents').item.json.file_index + '-duplicate' }}",
+            "document_id": "={{ $execution.id + '-' + $('Split Uploaded Documents').item.json.file_index }}",
+            "event_type": "=duplicate_file",
+            "event_details": "={{ 'Duplicate file detected: ' + $('Split Uploaded Documents').item.json.file_name + '. SHA256: ' + $('Generate Document Hash').item.json.data }}",
+            "created_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "log_id",
+              "displayName": "log_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "document_id",
+              "displayName": "document_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_details",
+              "displayName": "event_details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1328,
+        336
+      ],
+      "id": "070f4517-7ca0-4a57-8e13-b08b95d6a380",
+      "name": "Log Duplicate File"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Medical Document Intelligence ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1476907776,
+          "mode": "list",
+          "cachedResultName": "Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit#gid=1476907776"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "log_id": "={{ $execution.id + '-' + $('Split Uploaded Documents').item.json.file_index + '-rejected' }}",
+            "document_id": "={{ $execution.id + '-' + $('Split Uploaded Documents').item.json.file_index }}",
+            "event_type": "file_rejected",
+            "event_details": "={{ 'File rejected. Size: ' + $json.file_size + ' MB' }}",
+            "created_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "log_id",
+              "displayName": "log_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "document_id",
+              "displayName": "document_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_details",
+              "displayName": "event_details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1104,
+        592
+      ],
+      "id": "ccbbf853-ef5a-41a3-800e-58dc53dd43a8",
+      "name": "Log Rejected File"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Medical Document Intelligence ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Documents",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "document_id": "={{ $json.document_id }}",
+            "extracted_text": "={{ $json.extracted_text }}",
+            "document_type": "={{ $json.classification.document_type }}",
+            "patient_name": "={{ $json.classification.patient_name }}",
+            "document_date": "={{ $json.classification.document_date }}",
+            "classified_department": "={{ $json.classification.classified_department }}",
+            "urgency_level": "={{ $json.classification.urgency_level }}",
+            "confidence_score": "={{ $json.classification.confidence_score }}",
+            "summary": "={{ $json.classification.summary }}",
+            "requires_human_review": "={{ $json.requires_human_review }}",
+            "processing_status": "={{ $json.requires_human_review ? 'pending_review' : 'classified' }}",
+            "updated_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "document_id"
+          ],
+          "schema": [
+            {
+              "id": "document_id",
+              "displayName": "document_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sha256",
+              "displayName": "sha256",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "file_name",
+              "displayName": "file_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "mime_type",
+              "displayName": "mime_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "file_size",
+              "displayName": "file_size",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "submitter_email",
+              "displayName": "submitter_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "additional_notes",
+              "displayName": "additional_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "extracted_text",
+              "displayName": "extracted_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "document_type",
+              "displayName": "document_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "patient_name",
+              "displayName": "patient_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "document_date",
+              "displayName": "document_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "classified_department",
+              "displayName": "classified_department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgency_level",
+              "displayName": "urgency_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence_score",
+              "displayName": "confidence_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "requires_human_review",
+              "displayName": "requires_human_review",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processing_status",
+              "displayName": "processing_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewer_decision",
+              "displayName": "reviewer_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2352,
+        256
+      ],
+      "id": "d2a45057-e62a-441a-b075-92bc48f1cb56",
+      "name": "Save Classified Document",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b5250f5c-cd6b-432f-b427-bbe39649ac16",
+              "leftValue": "={{ $json.requires_human_review }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2064,
+        608
+      ],
+      "id": "501fbee9-fe72-467a-9ee5-e9d73fea083c",
+      "name": "Check Human Review Required"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Medical Document Intelligence ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Documents",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "document_id": "={{ $json.document_id }}",
+            "updated_at": "={{ $now.toISO() }}",
+            "processing_status": "pending_review"
+          },
+          "matchingColumns": [
+            "document_id"
+          ],
+          "schema": [
+            {
+              "id": "document_id",
+              "displayName": "document_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sha256",
+              "displayName": "sha256",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "file_name",
+              "displayName": "file_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "mime_type",
+              "displayName": "mime_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "file_size",
+              "displayName": "file_size",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "submitter_email",
+              "displayName": "submitter_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "additional_notes",
+              "displayName": "additional_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "extracted_text",
+              "displayName": "extracted_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "document_type",
+              "displayName": "document_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "patient_name",
+              "displayName": "patient_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "document_date",
+              "displayName": "document_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "classified_department",
+              "displayName": "classified_department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "urgency_level",
+              "displayName": "urgency_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "confidence_score",
+              "displayName": "confidence_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "requires_human_review",
+              "displayName": "requires_human_review",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "processing_status",
+              "displayName": "processing_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewer_decision",
+              "displayName": "reviewer_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2288,
+        480
+      ],
+      "id": "ccd2f28e-c5a7-4b54-b9eb-2dc9ca492ff2",
+      "name": "Log Pending Human Review"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_REVIEWER_EMAIL@example.com",
+        "subject": "Medical Document Requires Human Review",
+        "message": "=<h2>Document Requires Human Review</h2> <p><b>Document ID:</b> {{ $json.document_id }}</p> <p><b>File Name:</b> {{ $json.file_name }}</p> <p><b>Patient Name:</b> {{ $json.patient_name }}</p> <p><b>Document Type:</b> {{ $json.document_type }}</p> <p><b>Urgency:</b> {{ $json.urgency_level }}</p> <p><b>Confidence Score:</b> {{ $json.confidence_score }}</p> <p><b>Summary:</b> {{ $json.summary }}</p> <p>Please review this document and record your decision.</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2480,
+        480
+      ],
+      "id": "3e3e361d-f104-476c-b900-3afa7f48c0c1",
+      "name": "Notify Human Reviewer",
+      "webhookId": "3ac75d00-98ca-4e1b-b9fa-e6db8cb57e85"
+    },
+    {
+      "parameters": {
+        "formTitle": "Medical Document Review",
+        "formDescription": "Review the extracted and classified medical document, then submit your decision.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Document ID",
+              "fieldName": "document_id",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Reviewer Decision",
+              "fieldType": "dropdown",
+              "fieldName": "reviewer_decision",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "approved"
+                  },
+                  {
+                    "option": "rejected"
+                  },
+                  {
+                    "option": "needs_correction"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Reviewer Notes",
+              "fieldType": "textarea",
+              "fieldName": "reviewer_notes"
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "86dde169-3e7c-49ca-a970-b353127ff941",
+      "name": "Human Review Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        1280,
+        832
+      ],
+      "webhookId": "2c30f768-5822-483f-907a-e7f1ab6c5d57"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Medical Document Intelligence ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Documents",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "document_id": "={{ $json.document_id }}",
+            "reviewer_decision": "={{ $json.reviewer_decision }}",
+            "reviewer_notes": "={{ $json.reviewer_notes }}",
+            "updated_at": "={{ $now.toISO() }}",
+            "processing_status": "={{ \n  $json.reviewer_decision === 'approved' ? 'approved' :\n  $json.reviewer_decision === 'rejected' ? 'rejected' :\n  'needs_correction'\n}}"
+          },
+          "matchingColumns": [
+            "document_id"
+          ],
+          "schema": [
+            {
+              "id": "document_id",
+              "displayName": "document_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sha256",
+              "displayName": "sha256",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "file_name",
+              "displayName": "file_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "mime_type",
+              "displayName": "mime_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "file_size",
+              "displayName": "file_size",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "submitter_email",
+              "displayName": "submitter_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "additional_notes",
+              "displayName": "additional_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "extracted_text",
+              "displayName": "extracted_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "document_type",
+              "displayName": "document_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "patient_name",
+              "displayName": "patient_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "document_date",
+              "displayName": "document_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "classified_department",
+              "displayName": "classified_department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "urgency_level",
+              "displayName": "urgency_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "confidence_score",
+              "displayName": "confidence_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "requires_human_review",
+              "displayName": "requires_human_review",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "processing_status",
+              "displayName": "processing_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewer_decision",
+              "displayName": "reviewer_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1472,
+        832
+      ],
+      "id": "ae53eb76-20ed-4a84-b43f-2cfdbd0e5054",
+      "name": "Update Document Review"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Medical Document Intelligence ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 150766722,
+          "mode": "list",
+          "cachedResultName": "Review Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit#gid=150766722"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "document_id": "={{ $('Human Review Form').item.json.document_id }}",
+            "reviewer_decision": "={{ $('Human Review Form').item.json.reviewer_decision }}",
+            "reviewer_notes": "={{ $('Human Review Form').item.json.reviewer_notes }}",
+            "reviewed_at": "={{ $now.toISO() }}",
+            "reviewer_email": "YOUR_REVIEWER_EMAIL@example.com"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "document_id",
+              "displayName": "document_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewer_decision",
+              "displayName": "reviewer_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewer_email",
+              "displayName": "reviewer_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1664,
+        832
+      ],
+      "id": "7770349b-0509-40bd-bbd9-19cc66bcc208",
+      "name": "Log Human Review"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Medical Document Intelligence ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Documents",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "document_id",
+              "lookupValue": "={{ $('Human Review Form').first().json.document_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1872,
+        832
+      ],
+      "id": "2cd3d31c-8f41-4117-ab3a-1e91512c043b",
+      "name": "Get Document Details"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.submitter_email }}",
+        "subject": "={{ 'Medical Document Review Result - ' + $json.document_id }}",
+        "message": "=<h2>Medical Document Review Completed</h2>\n<p><b>Document ID:</b> {{ $json.document_id }}</p>\n<p><b>File Name:</b> {{ $json.file_name }}</p>\n<p><b>Review Decision:</b> {{ $json.reviewer_decision }}</p>\n<p><b>Reviewer Notes:</b> {{ $json.reviewer_notes || 'No additional notes' }}</p>\n<p><b>Processing Status:</b> {{ $json.processing_status }}</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2064,
+        832
+      ],
+      "id": "4b400551-7840-462e-9910-104546cdb054",
+      "name": "Notify Submitter",
+      "webhookId": "ca668fdc-9614-4a1b-823a-1d5767be60a1"
+    },
+    {
+      "parameters": {
+        "content": "Medical Document Human Review\n",
+        "height": 240,
+        "width": 1104,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1136,
+        768
+      ],
+      "id": "481317f4-e7ab-474d-87d5-8b5799cff23d",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Prepare Document Metadata').item.json.submitter_email }}",
+        "subject": "Medical Document Processed Successfully",
+        "message": "=<h2>Medical Document Processed Successfully</h2>  <p>Your medical document has been successfully processed and classified.</p>  <p><b>Document ID:</b> {{ $json.document_id }}</p> <p><b>File Name:</b> {{ $('Split Uploaded Documents').item.json.file_name }}</p> <p><b>Document Type:</b> {{ $json.document_type }}</p> <p><b>Department:</b> {{ $json.classified_department }}</p> <p><b>Urgency Level:</b> {{ $json.urgency_level }}</p> <p><b>Summary:</b> {{ $json.summary }}</p>  <p>No human review was required.</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2288,
+        704
+      ],
+      "id": "f85f91ca-07e0-471f-a00a-94475ae3d94e",
+      "name": "Notify Submitter - Auto Processed",
+      "webhookId": "e1d1f798-2200-4a8d-bebc-8f5f1ed15bd4"
+    },
+    {
+      "parameters": {
+        "name": "={{ $json.file_name }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "YOUR_DRIVE_FOLDER_ID",
+          "mode": "list",
+          "cachedResultName": " Medical Document Intelligence",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/YOUR_DRIVE_FOLDER_ID"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1712,
+        448
+      ],
+      "id": "30682b09-122e-4c76-9ebd-11f0d9d132bc",
+      "name": "Upload Original Document to Drive"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Prepare Document Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Document Metadata": {
+      "main": [
+        [
+          {
+            "node": "Split Uploaded Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Uploaded Documents": {
+      "main": [
+        [
+          {
+            "node": "Validate File Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate File Type": {
+      "main": [
+        [
+          {
+            "node": "Check File Size",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Rejected File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check File Size": {
+      "main": [
+        [
+          {
+            "node": "Validate File Size",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Restore Document Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate File Size": {
+      "main": [
+        [
+          {
+            "node": "Generate Document Hash",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Rejected File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Document Hash": {
+      "main": [
+        [
+          {
+            "node": "Find Existing Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Duplicate Document": {
+      "main": [
+        [
+          {
+            "node": "Log Duplicate File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Register New Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Gemini Extraction": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Extract Document Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore Document Context": {
+      "main": [
+        [
+          {
+            "node": "Prepare Gemini Extraction",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upload Original Document to Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Extract Document Text": {
+      "main": [
+        [
+          {
+            "node": "Parse Extracted Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Extracted Text": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Classify Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Classify Document": {
+      "main": [
+        [
+          {
+            "node": "Parse & Validate Classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Validate Classification": {
+      "main": [
+        [
+          {
+            "node": "Save Classified Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Existing Document": {
+      "main": [
+        [
+          {
+            "node": "Check Duplicate Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Rejected File": {
+      "main": [
+        []
+      ]
+    },
+    "Register New Document": {
+      "main": [
+        [
+          {
+            "node": "Restore Document Context",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Save Classified Document": {
+      "main": [
+        [
+          {
+            "node": "Check Human Review Required",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Human Review Required": {
+      "main": [
+        [
+          {
+            "node": "Log Pending Human Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify Submitter - Auto Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Pending Human Review": {
+      "main": [
+        [
+          {
+            "node": "Notify Human Reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Human Review Form": {
+      "main": [
+        [
+          {
+            "node": "Update Document Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Document Review": {
+      "main": [
+        [
+          {
+            "node": "Log Human Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Human Review": {
+      "main": [
+        [
+          {
+            "node": "Get Document Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Document Details": {
+      "main": [
+        [
+          {
+            "node": "Notify Submitter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "VtUnG6h9KNdDvgcu",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "d5484773-eb19-4f70-ae53-468a0aacebbd",
+  "meta": {
+    "instanceId": "7e494043675bd5a8d320b5a79d1a73a97756bcad8265395f5b4250be86bf0f38"
+  },
+  "nodeGroups": [],
+  "id": "GsAtzlVOtxD0uIDK",
+  "tags": [
+    {
+      "updatedAt": "2026-12-10T13:39:30.836Z",
+      "createdAt": "2026-12-10T13:39:30.836Z",
+      "id": "AR36RX5Wd3iHUVXK",
+      "name": "Healthcare Document"
+    }
+  ]
+}
