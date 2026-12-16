@@ -1,37 +1,22 @@
-::: {align="center"}
-`<img src="Screenshots/00_Project_Cover.png" alt="Medical Document Intelligence project cover" width="100%">`{=html}
-:::
+<div align="center">
+  <img src="Screenshots/00_Project_Cover.png" alt="Medical Document Intelligence" width="100%">
+</div>
 
 # Medical Document Intelligence & Workflow Automation
 
-::: {align="center"}
-`<strong>`{=html}AI-Powered Medical Document Processing & Workflow
-Automation`</strong>`{=html}
-:::
-
-An n8n portfolio project that automates medical-document intake,
-validation, AI text extraction, classification, and human-review
-routing.
-
+**AI-Powered Medical Document Processing & Workflow Automation**
 
 ## Overview
 
-Users upload PDF, JPG/JPEG, or PNG documents through an n8n form. The
-workflow validates the uploaded files, checks for duplicates using
-SHA-256, stores the original file in Google Drive, extracts readable
-text with Google Gemini, classifies the document, and saves the results
-in Google Sheets.
+Users upload PDF, JPG/JPEG, or PNG documents through an n8n form. The workflow validates uploaded files, checks for duplicates using SHA-256, stores original files in Google Drive, extracts readable text using Google Gemini, classifies documents, and saves results in Google Sheets.
 
-Documents with a classification confidence score below **0.85** are
-routed for human review. A reviewer submits a decision through an n8n
-form; the workflow updates the document record and sends an email
-notification.
+Documents with a classification confidence score below **0.85** are routed for human review.
 
-### Workflow Architecture
+## Workflow Architecture
 
-::: {align="center"}
-`<img src="Screenshots/01_Workflow_Overview.png" alt="Overall n8n workflow architecture" width="100%">`{=html}
-:::
+<div align="center">
+  <img src="Screenshots/01_Workflow_Overview.png" alt="Overall n8n Workflow" width="100%">
+</div>
 
 ## Key Features
 
