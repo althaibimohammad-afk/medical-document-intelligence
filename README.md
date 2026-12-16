@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="Screenshots/00_Project_Cover.png" alt="Medical Document Intelligence" width="100%">
+  <img src="Medical%20Document%20Intelligence/Screenshots/00_Project_Cover.png" alt="Medical Document Intelligence" width="100%">
 </div>
 
 # Medical Document Intelligence & Workflow Automation
@@ -15,7 +15,7 @@ Documents with a classification confidence score below **0.85** are routed for h
 ## Workflow Architecture
 
 <div align="center">
-  <img src="Screenshots/01_Workflow_Overview.png" alt="Overall n8n Workflow" width="100%">
+  <img src="Medical%20Document%20Intelligence/Screenshots/01_Workflow_Overview.png" alt="Overall n8n Workflow" width="100%">
 </div>
 
 ## Key Features
