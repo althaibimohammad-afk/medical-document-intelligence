@@ -1,14 +1,23 @@
+::: {align="center"}
+`<img src="Screenshots/00_Project_Cover.png" alt="Medical Document Intelligence project cover" width="100%">`{=html}
+:::
+
 # Medical Document Intelligence & Workflow Automation
+
+::: {align="center"}
+`<strong>`{=html}AI-Powered Medical Document Processing & Workflow
+Automation`</strong>`{=html}
+:::
 
 An n8n portfolio project that automates medical-document intake,
 validation, AI text extraction, classification, and human-review
 routing.
 
+
 ## Overview
 
-
 Users upload PDF, JPG/JPEG, or PNG documents through an n8n form. The
-workflow validates file type and size, checks for duplicates using
+workflow validates the uploaded files, checks for duplicates using
 SHA-256, stores the original file in Google Drive, extracts readable
 text with Google Gemini, classifies the document, and saves the results
 in Google Sheets.
@@ -18,7 +27,13 @@ routed for human review. A reviewer submits a decision through an n8n
 form; the workflow updates the document record and sends an email
 notification.
 
-## Features
+### Workflow Architecture
+
+::: {align="center"}
+`<img src="Screenshots/01_Workflow_Overview.png" alt="Overall n8n workflow architecture" width="100%">`{=html}
+:::
+
+## Key Features
 
 -   n8n form-based document intake.
 -   PDF, JPG/JPEG, and PNG file-type validation.
@@ -100,7 +115,7 @@ All scenarios use synthetic sample files.
 
 ## Screenshots
 
-The repository includes 17 screenshots:
+The repository includes 17 demonstration screenshots:
 
 1.  `01_Workflow_Overview.png`
 2.  `02_Document_Intake_Form.png`
@@ -120,6 +135,9 @@ The repository includes 17 screenshots:
 16. `16_Google_Drive_Storage.png`
 17. `17_N8N_Execution_History.png`
 
+The project cover image is stored separately as
+`Screenshots/00_Project_Cover.png`.
+
 ## Setup
 
 1.  Prepare an n8n instance.
@@ -138,8 +156,7 @@ The repository includes 17 screenshots:
 
 -   Do not publish API keys, OAuth client secrets, access tokens,
     passwords, or real patient information.
--   The exported workflow contains credential references, not reusable
-    secret values; reconnect your own credentials after import.
+-   Reconnect your own credentials after importing the workflow.
 -   Replace account-specific email addresses, spreadsheet IDs, Drive
     folder IDs, and other personal identifiers before making the
     repository public.
@@ -155,15 +172,15 @@ The repository includes 17 screenshots:
     quotas, and permissions.
 -   The workflow enforces a 10 MB file-size limit.
 
-## Suggested Repository Structure
+## Repository Structure
 
 ``` text
 medical-document-intelligence/
 ├── README.md
-├── Medical Document Intelligence.json
+├── Medical-Document-Intelligence-SANITIZED.json
 └── Screenshots/
+    ├── 00_Project_Cover.png
     ├── 01_Workflow_Overview.png
-    ├── 02_Document_Intake_Form.png
     └── ... (remaining screenshots)
 ```
 
