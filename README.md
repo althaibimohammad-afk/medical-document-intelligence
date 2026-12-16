@@ -10,6 +10,7 @@ routing.
 
 ## Overview
 
+
 Users upload PDF, JPG/JPEG, or PNG documents through an n8n form. The
 workflow validates file type and size, checks for duplicates using
 SHA-256, stores the original file in Google Drive, extracts readable
