@@ -4,10 +4,6 @@ An n8n portfolio project that automates medical-document intake,
 validation, AI text extraction, classification, and human-review
 routing.
 
-> **Demo only:** This project uses synthetic documents and sample data.
-> It is not intended for real patient records, clinical decisions, or
-> production healthcare use.
-
 ## Overview
 
 
